@@ -19,6 +19,16 @@ resolveArch() {
     esac
 }
 
+# Return the CGO cross-compiler for the given normalised arch
+resolveCrossCC() {
+    case ${1} in
+        arm64)  echo aarch64-linux-gnu-gcc ;;
+        armhf)  echo arm-linux-gnueabihf-gcc ;;
+        armel)  echo arm-linux-gnueabi-gcc ;;
+        *)      echo gcc ;;
+    esac
+}
+
 # if no architectures supplied then default to amd64
 if (( ${#} )); then
     typeset -a JOBS=(${@})
@@ -58,9 +68,11 @@ else
 fi
 
 for ARCH in "${JOBS[@]}"; do
+    RESOLVED=$(resolveArch "${ARCH}")
     LDFLAGS="-s -w -X 'github.com/openziti/zrok/build.Version=${VERSION}' -X 'github.com/openziti/zrok/build.Hash=${HASH}'"
-    GOOS=linux GOARCH=$(resolveArch "${ARCH}") \
-    go build -o "./dist/$(resolveArch "${ARCH}")/linux/zrok" \
+    CGO_ENABLED=1 CC=$(resolveCrossCC "${RESOLVED}") \
+    GOOS=linux GOARCH="${RESOLVED}" \
+    go build -o "./dist/${RESOLVED}/linux/zrok" \
     -ldflags "${LDFLAGS}" \
     ./cmd/zrok
 done
